@@ -49,6 +49,8 @@ export type CreateOrderInput = {
   note?: string;
   paymentMethod: "cash" | "card";
   promoCode?: string;
+  /** Chosen delivery run (ISO). The backend falls back to the earliest run. */
+  deliveryAt?: string;
 };
 
 export type CreateOrderResult = {

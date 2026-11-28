@@ -43,3 +43,83 @@ export function getDeliverySlot(now: Date = new Date()): DeliverySlot {
   if (mins < 16 * 60) return slot("6 pm", "today");
   return slot("9 am", "tomorrow");
 }
+
+const RUN_HOURS: Record<DeliverySlot["time"], number> = {
+  "9 am": 9,
+  "12 pm": 12,
+  "3 pm": 15,
+  "6 pm": 18,
+};
+
+/** A specific run the customer can pick at checkout. */
+export interface DeliveryOption extends DeliverySlot {
+  /** Exact moment of the run (ISO), sent to the backend as deliveryAt. */
+  at: string;
+  /** e.g. "Sat 29 Nov" */
+  dateLabel: string;
+}
+
+/** Today's date in WAT as [year, monthIndex, day]. */
+function watToday(now: Date): [number, number, number] {
+  const [y, m, d] = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Africa/Lagos",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  })
+    .format(now)
+    .split("-")
+    .map(Number);
+  return [y, m - 1, d];
+}
+
+/** "Sat 29 Nov" in WAT. */
+export function formatRunDate(at: Date | string): string {
+  return new Date(at).toLocaleDateString("en-GB", {
+    timeZone: "Africa/Lagos",
+    weekday: "short",
+    day: "numeric",
+    month: "short",
+  });
+}
+
+/**
+ * Every run the customer may choose: from the earliest run (getDeliverySlot)
+ * through the rest of today and all of tomorrow. The first is the default.
+ * Keep in step with getDeliveryRuns in the backend's delivery.util.ts.
+ */
+export function getDeliveryOptions(now: Date = new Date()): DeliveryOption[] {
+  const earliest = getDeliverySlot(now);
+  const [y, m, d] = watToday(now);
+  const options: DeliveryOption[] = [];
+
+  (["today", "tomorrow"] as const).forEach((day, offset) => {
+    if (earliest.day === "tomorrow" && day === "today") return;
+    for (const time of DELIVERY_TIMES) {
+      if (day === earliest.day && RUN_HOURS[time] < RUN_HOURS[earliest.time]) {
+        continue;
+      }
+      // WAT is UTC+1 all year.
+      const at = new Date(Date.UTC(y, m, d + offset, RUN_HOURS[time] - 1));
+      options.push({
+        time,
+        day,
+        label: `${time} ${day}`,
+        at: at.toISOString(),
+        dateLabel: formatRunDate(at),
+      });
+    }
+  });
+
+  return options;
+}
+
+/** The option at `at` if it can still be picked, otherwise the earliest run. */
+export function resolveDeliveryOption(
+  at: string | null,
+  now: Date = new Date(),
+): DeliveryOption {
+  const options = getDeliveryOptions(now);
+  return options.find((o) => o.at === at) ?? options[0];
+}
+
