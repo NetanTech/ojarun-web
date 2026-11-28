@@ -35,7 +35,7 @@ const faqs: FAQItem[] = [
   {
     question: "When will my order arrive?",
     answer:
-      "We deliver four times a day: 9 am, 12 pm, 3 pm and 6 pm. Orders placed between 7 am and 10 am arrive at 12 pm, between 10 am and 1 pm at 3 pm, and between 1 pm and 4 pm at 6 pm. Orders placed after 4 pm arrive at 9 am the next morning. Checkout shows your delivery time before you place the order.",
+      "We deliver four times a day: 9 am, 12 pm, 3 pm and 6 pm, and you choose the time when you order, on the website or on WhatsApp. You can pick any of today's remaining times or any time tomorrow. The earliest you can pick depends on when you order: between 7 am and 10 am it is 12 pm, between 10 am and 1 pm it is 3 pm, between 1 pm and 4 pm it is 6 pm, and after 4 pm it is 9 am the next morning. If you don't choose, we deliver at the earliest time.",
   },
   {
     question: "Which markets do we pick up from?",
