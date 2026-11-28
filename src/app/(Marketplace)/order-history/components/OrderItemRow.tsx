@@ -375,7 +375,7 @@ const OrderItemRow = ({ onUpdated, ...props }: OrderItemRowProps) => {
             <p>{props.delivery.address}</p>
           </div>
           <div className="flex items-center justify-between w-full">
-            <p className="text-grey-300">Estimated time</p>
+            <p className="text-grey-300">Delivery time</p>
             <p>{props.delivery.estimatedTime}</p>
           </div>
         </div>

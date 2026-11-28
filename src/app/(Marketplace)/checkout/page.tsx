@@ -32,6 +32,8 @@ const Page = () => {
     .join("\n");
   const [appliedPromo, setAppliedPromo] = useState<PromoValidation | null>(null);
   const [delivery, setDelivery] = useState<DeliverySelection | null>(null);
+  // Chosen delivery run (ISO); null until the picker sets the earliest.
+  const [deliveryAt, setDeliveryAt] = useState<string | null>(null);
   const [quote, setQuote] = useState<DeliveryQuote | null>(null);
   const [quoteLoading, setQuoteLoading] = useState(false);
   const [quoteError, setQuoteError] = useState<string | null>(null);
@@ -107,7 +109,7 @@ const Page = () => {
               depends on the distance from UI Second Gate to your address.
             </p>
 
-            <DeliveryTime />
+            <DeliveryTime value={deliveryAt} onChange={setDeliveryAt} />
 
             <UnavailablePreference
               value={unavailable}
@@ -148,6 +150,7 @@ const Page = () => {
             note={orderNote}
             promo={appliedPromo}
             delivery={delivery}
+            deliveryAt={deliveryAt}
             quote={quote}
             quoteLoading={quoteLoading}
             quoteError={quoteError}

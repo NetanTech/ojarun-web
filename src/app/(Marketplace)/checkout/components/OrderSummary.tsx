@@ -14,7 +14,7 @@ import {
   DeliverySelection,
   computeServiceFee,
 } from "@/lib/delivery";
-import { getDeliverySlot } from "@/lib/deliverySchedule";
+import { resolveDeliveryOption } from "@/lib/deliverySchedule";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { rememberReturnTo } from "@/lib/returnTo";
@@ -27,6 +27,8 @@ interface OrderSummaryProps {
   note?: string;
   promo?: PromoValidation | null;
   delivery: DeliverySelection | null;
+  /** Chosen delivery run (ISO); null means the earliest. */
+  deliveryAt: string | null;
   quote: DeliveryQuote | null;
   quoteLoading?: boolean;
   quoteError?: string | null;
@@ -37,6 +39,7 @@ const OrderSummary = ({
   note,
   promo,
   delivery,
+  deliveryAt,
   quote,
   quoteLoading = false,
   quoteError = null,
@@ -80,6 +83,9 @@ const OrderSummary = ({
     if (!hasItems || !customer || !delivery || !quote?.serviceable) return;
     setError(null);
     setLoading(true);
+    // Re-checked at the moment of ordering: a run that passed its cutoff while
+    // the customer sat on checkout becomes the earliest one.
+    const run = resolveDeliveryOption(deliveryAt);
     try {
       const result = await createOrder({
         items: cart.lines.map((line) => ({
@@ -93,8 +99,8 @@ const OrderSummary = ({
         lat: delivery.lat,
         lng: delivery.lng,
         paymentMethod,
-        // Slot is taken at the moment of ordering, so agents see the run it belongs to.
-        note: [`Delivery: ${getDeliverySlot().label}`, note?.trim()]
+        deliveryAt: run.at,
+        note: [`Delivery: ${run.label} (${run.dateLabel})`, note?.trim()]
           .filter(Boolean)
           .join("\n"),
         promoCode: promo?.code,
