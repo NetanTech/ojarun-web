@@ -3,7 +3,6 @@
 import Image from "next/image";
 import Link from "next/link";
 import { motion, useReducedMotion } from "framer-motion";
-import { WhatsAppIcon } from "../../../../public/svg/svg";
 
 const EASE = [0.22, 1, 0.36, 1] as const;
 
@@ -54,18 +53,6 @@ export default function Hero() {
           </Link>
         </motion.div>
 
-        <motion.a
-          initial={hidden}
-          animate={shown}
-          transition={{ duration: 0.6, delay: 0.4, ease: EASE }}
-          href="https://wa.me/2348025957234"
-          target="_blank"
-          rel="noopener noreferrer"
-          className="inline-flex items-center gap-2 rounded-[10px] border border-white/40 px-4 py-2.5 mt-4 text-sm font-medium text-background shadow-sm transition-all duration-200 hover:bg-accent hover:shadow-md active:translate-y-0"
-        >
-          <WhatsAppIcon className="h-5 w-5 shrink-0" />
-          Continue With Whatsapp
-        </motion.a>
         </div>
       </div>
 
