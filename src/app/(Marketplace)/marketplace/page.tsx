@@ -25,6 +25,10 @@ const CookingRecommendations = dynamic(
   { loading: () => null },
 );
 
+// Hidden until meals are built from real catalog products: the current meals
+// are placeholder data whose cart lines ("meal-1") the server rejects.
+const SHOW_COOKING_RECOMMENDATIONS = false;
+
 const MarketplaceContent = () => {
   const searchParams = useSearchParams();
   const query = searchParams.get("q") || "";
@@ -109,7 +113,7 @@ const MarketplaceContent = () => {
       ) : (
         <>
           {!query && <FreshToday products={freshToday} loading={loading} />}
-          {!query && <CookingRecommendations />}
+          {!query && SHOW_COOKING_RECOMMENDATIONS && <CookingRecommendations />}
           <AllProducts
             key={`${selectedCat}:${query}`}
             products={products}

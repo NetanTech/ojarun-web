@@ -12,13 +12,17 @@ import { useMealFavorites } from "@/lib/mealFavoritesContext";
 import { mockMeals } from "../../../../constants/data";
 import { useRequireAuth } from "@/lib/useRequireAuth";
 
+const SHOW_MEAL_FAVOURITES = false;
+
 const Page = () => {
   const pathName = usePathname();
   const { customer, ready } = useRequireAuth();
   const { products, loading } = useFavorites();
   const { meals: mealFavorites, loading: mealsLoading } = useMealFavorites();
 
-  const favoritedMeals: Meal[] = mealFavorites.map((fav) => {
+  // Meals are hidden until they're built from real catalog products (see
+  // SHOW_COOKING_RECOMMENDATIONS on the marketplace page).
+  const favoritedMeals: Meal[] = !SHOW_MEAL_FAVOURITES ? [] : mealFavorites.map((fav) => {
     const fullMeal = mockMeals.find((m) => m.id === fav.id);
     if (fullMeal) return fullMeal;
     // Meal no longer in the catalog — fall back to the saved snapshot.
