@@ -126,7 +126,15 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     try {
       const raw = localStorage.getItem(STORAGE_KEY);
-      if (raw) setLines(JSON.parse(raw));
+      // Drop placeholder meal lines ("meal-1"…) saved before meals were
+      // hidden: they aren't real products and break sync and checkout.
+      if (raw) {
+        setLines(
+          (JSON.parse(raw) as CartLine[]).filter(
+            (line) => !line.id.startsWith("meal-"),
+          ),
+        );
+      }
     } catch {
       // ignore malformed/missing storage
     }
