@@ -491,14 +491,6 @@ const AIAgent = () => {
     }
   };
 
-  const handleInputKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
-    // Enter sends; Shift+Enter adds a new line for a longer list.
-    if (e.key === "Enter" && !e.shiftKey) {
-      e.preventDefault();
-      handleSend(input);
-    }
-  };
-
   const lastAssistantId = [...messages].reverse().find((m) => m.role === "assistant")?.id;
 
   return (
@@ -693,7 +685,6 @@ const AIAgent = () => {
                 rows={1}
                 value={input}
                 onChange={(e) => setInput(e.target.value)}
-                onKeyDown={handleInputKeyDown}
                 placeholder="Type what you want to buy..."
                 disabled={sending}
                 maxLength={2000}
