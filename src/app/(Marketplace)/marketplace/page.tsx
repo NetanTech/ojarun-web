@@ -2,7 +2,7 @@
 
 import React, { Suspense, useEffect, useMemo, useState } from "react";
 import dynamic from "next/dynamic";
-import { useSearchParams } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import BreadCrumb from "../Acomponents/bread-crumb";
 import Filters from "../Acomponents/filters";
 import AllProducts from "./components/all-products";
@@ -30,6 +30,7 @@ const CookingRecommendations = dynamic(
 const SHOW_COOKING_RECOMMENDATIONS = false;
 
 const MarketplaceContent = () => {
+  const router = useRouter();
   const searchParams = useSearchParams();
   const query = searchParams.get("q") || "";
 
@@ -49,6 +50,13 @@ const MarketplaceContent = () => {
     setLastQuery(query);
     if (query) setSelectedCat("all");
   }
+
+  // Picking a category ends any active search, so the tab shows its own items
+  // instead of the old search results filtered by that category.
+  const chooseCategory = (cat: string) => {
+    setSelectedCat(cat);
+    if (query) router.replace("/marketplace");
+  };
 
   useEffect(() => {
     let cancelled = false;
@@ -96,7 +104,7 @@ const MarketplaceContent = () => {
           ]}
         />
       </div>
-      <Filters selectedCat={selectedCat} setSelectedCat={setSelectedCat} />
+      <Filters selectedCat={selectedCat} setSelectedCat={chooseCategory} />
       {query && (
         <p className="px-4 md:max-w-300 md:mx-auto text-grey-300">
           Showing results for &quot;{query}&quot;

@@ -9,21 +9,20 @@ import {
   MessageIconUnread,
 } from "../../../public/svg/svg";
 import { Check, Minus, MinusCircleIcon, Plus, X } from "lucide-react";
-import { submitChatList } from "@/lib/aiChat";
-import { getToken, useCustomerSession } from "@/lib/customerAuth";
 import { fetchProducts } from "@/lib/products";
 import { useCartActions } from "@/lib/cart";
 
 /**
- * Order-only chat (owner's request): no AI and no small talk. As the customer
- * types, matching products from the catalog pop up; picking one (with a
- * quantity) puts it straight in the cart and on the list. Anything we don't
- * stock stays on the list as typed and goes to the admin Messages inbox.
+ * Catalog-search chat (owner's request): no AI and no small talk. As the
+ * customer types, matching products from the catalog pop up; picking one
+ * (with a quantity) puts it in the tray and adds it to the cart on send.
+ * If an item isn't in the database, the bot tells them to add it to the
+ * Notes (special request) section at checkout.
  */
 
-type ChatAction = "add_more" | "browse" | "send" | "login" | "checkout";
+type ChatAction = "add_more" | "browse" | "checkout";
 
-/** A list entry: typed text, or a catalog product already put in the cart. */
+/** A list entry: a catalog product added to the cart from the chat. */
 type ListItem = { text: string; inCart?: boolean };
 
 const MAX_SUGGESTIONS = 5;
@@ -38,19 +37,20 @@ type ChatMessage = {
 };
 
 const WELCOME_MESSAGE =
-  "Hello! Type what you want to buy, or paste your shopping list, and an Ojarun admin will take up your order.";
+  "Hello! Type what you want to buy to search our catalog and add items straight to your cart.";
 
 const INSTRUCTION =
-  "Start typing a product, e.g. “rice”, set the quantity and tap ✓. Pick as many as you like, then press send once to add them all to your cart. Can't find something? Type it and send, and an admin will get it for you.";
+  "Start typing a product, e.g. “rice”, set the quantity and tap ✓. Pick as many as you like, then press send to add them to your cart. Can't find an item? Add it to the Notes section as a special request when you check out.";
 
 const NOT_A_LIST =
-  "I can only take shopping lists here. Type what you want to buy, e.g. “3 tubers of yam, 1 crate of eggs”.";
+  "I can only help you search our catalog here. Type what you want to buy, e.g. “rice” or “yam”.";
+
+const UNAVAILABLE_MESSAGE =
+  "This item is currently not available on the app. Please add it to the Notes section as a special request when you are about to check out, and we'll confirm the quantity when we call you.";
 
 const ACTION_LABEL: Record<ChatAction, string> = {
   add_more: "Add more",
   browse: "Browse market",
-  send: "That's all, send my order",
-  login: "Log in to send",
   checkout: "Go to checkout",
 };
 
@@ -167,7 +167,6 @@ function typedQuantity(typed: string): number {
 }
 
 const AIAgent = () => {
-  const { customer, ready } = useCustomerSession();
   const [open, setOpen] = useState(false);
   const [unread, setUnread] = useState(true);
   const [showNudge, setShowNudge] = useState(false);
@@ -175,7 +174,6 @@ const AIAgent = () => {
     { id: "welcome", role: "assistant", content: WELCOME_MESSAGE, time: now() },
   ]);
   const [input, setInput] = useState("");
-  const [sending, setSending] = useState(false);
   const [catalog, setCatalog] = useState<ProductCardProps[]>([]);
   // Quantity chosen in each suggestion row, by product id.
   const [pickQty, setPickQty] = useState<Record<string, number>>({});
@@ -210,9 +208,14 @@ const AIAgent = () => {
   }, [open, catalog.length]);
 
   const suggestions = useMemo(
-    () => (sending ? [] : matchProducts(catalog, input)),
-    [catalog, input, sending],
+    () => matchProducts(catalog, input),
+    [catalog, input],
   );
+  const typedLastLine = (input.split(/\r?\n/).pop() ?? "")
+    .replace(/^\s*\d+(\.\d+)?\s*(x\s+)?/i, "")
+    .trim();
+  const noCatalogMatch =
+    catalog.length > 0 && typedLastLine.length >= 2 && suggestions.length === 0;
   const defaultQty = typedQuantity(input);
   const qtyFor = (id: string) => pickQty[id] ?? defaultQty;
 
@@ -292,13 +295,13 @@ const AIAgent = () => {
     } catch {
       /* ignore */
     }
-    // Picking up a list started earlier in this visit.
-    const saved = getList();
+    // Picking up items added earlier in this visit.
+    const saved = getList().filter((l) => l.inCart);
     if (saved.length && messages.length === 1) {
       appendMessage(
         "assistant",
-        `Your list so far:\n${listText(saved)}\n\nAnything else to add?`,
-        ["add_more", "browse", "send"],
+        `Your cart items so far:\n${listText(saved)}\n\nAnything else to add?`,
+        ["add_more", "checkout"],
       );
     }
   };
@@ -366,7 +369,7 @@ const AIAgent = () => {
   useEffect(() => {
     const el = transcriptRef.current;
     if (el) el.scrollTop = el.scrollHeight;
-  }, [messages, sending]);
+  }, [messages]);
 
   const appendMessage = (
     role: ChatMessage["role"],
@@ -381,14 +384,19 @@ const AIAgent = () => {
 
   const handleSend = (text: string) => {
     const trimmed = text.trim();
-    if ((!trimmed && pending.length === 0) || sending) return;
+    if (!trimmed && pending.length === 0) return;
 
     setInput("");
 
     // "No"/"that's all" means they're done (anything ticked goes in first).
     if (trimmed && DONE.test(trimmed) && (getList().length > 0 || pending.length > 0)) {
-      if (pending.length) commitPending();
-      void sendOrder(trimmed);
+      const list = pending.length ? commitPending() : getList();
+      appendMessage("user", trimmed);
+      appendMessage(
+        "assistant",
+        `Your ${list.length === 1 ? "item is" : "items are"} in your cart. Tap "Go to checkout" to choose delivery and pay.`,
+        ["checkout"],
+      );
       return;
     }
 
@@ -398,86 +406,46 @@ const AIAgent = () => {
       return;
     }
 
-    // One message for everything ticked and typed since the last send.
     const picked = pending.map(({ product, qty }) => `${product.name} × ${qty}`);
     const typedLines = trimmed ? toLines(trimmed) : [];
     appendMessage("user", [...picked, ...typedLines].join("\n"));
 
     const hadPicks = pending.length > 0;
-    const list: ListItem[] = [
-      ...commitPending(),
-      ...typedLines.map((line) => ({ text: line })),
-    ];
-    setList(list);
+    const list = hadPicks ? commitPending() : getList();
+
+    if (hadPicks && typedLines.length === 0) {
+      appendMessage(
+        "assistant",
+        `Added to your cart ✓\n\n${listText(list)}\n\nAnything else? Keep typing to search, or tap "Go to checkout".`,
+        ["add_more", "checkout"],
+      );
+      return;
+    }
+
+    if (hadPicks && typedLines.length > 0) {
+      appendMessage(
+        "assistant",
+        `Added your picked items to your cart ✓\n\nFor "${typedLines.join(", ")}": ${UNAVAILABLE_MESSAGE}`,
+        ["add_more", "checkout"],
+      );
+      return;
+    }
+
+    // Only typed text, nothing ticked from suggestions.
+    if (matchProducts(catalog, trimmed).length > 0) {
+      appendMessage(
+        "assistant",
+        `We have matching items in our catalog! Type the item name and tap ✓ on a suggestion to add it to your cart.`,
+        list.length > 0 ? ["add_more", "checkout"] : ["add_more", "browse"],
+      );
+      return;
+    }
+
     appendMessage(
       "assistant",
-      `${hadPicks ? "Added to your cart ✓\n\n" : "Got it! "}Your list so far:\n${listText(list)}\n\nAnything else? Keep typing, or tap "That's all".`,
-      list.some((l) => l.inCart)
-        ? ["add_more", "checkout", "send"]
-        : ["add_more", "browse", "send"],
+      UNAVAILABLE_MESSAGE,
+      list.length > 0 ? ["add_more", "checkout"] : ["add_more", "browse"],
     );
-  };
-
-  const sendOrder = async (typed?: string) => {
-    const list = getList();
-    if (sending) return;
-    appendMessage("user", typed ?? "That's all, send my order");
-    if (list.length === 0) {
-      appendMessage("assistant", "Your list is empty. Type what you want to buy first.");
-      return;
-    }
-
-    // Products already in the cart are paid for at checkout; only the items
-    // we couldn't match go to an admin, so nothing is ordered twice.
-    const forAdmin = list.filter((l) => !l.inCart);
-    const inCart = list.filter((l) => l.inCart);
-    if (forAdmin.length === 0) {
-      setList([]);
-      appendMessage(
-        "assistant",
-        `Your ${inCart.length === 1 ? "item is" : "items are"} in your cart. Tap "Go to checkout" to choose delivery and pay.`,
-        ["checkout"],
-      );
-      return;
-    }
-
-    const token = getToken();
-    if (!token || (ready && !customer)) {
-      appendMessage(
-        "assistant",
-        "Please log in so our admin knows who the order is for. Your list is saved and will be here when you come back.",
-        ["login"],
-      );
-      return;
-    }
-
-    setSending(true);
-    try {
-      const result = await submitChatList(
-        forAdmin.map((l) => l.text),
-        token,
-      );
-      setList([]);
-      if (inCart.length) {
-        appendMessage(
-          "assistant",
-          `✅ ${result.message}\n\nThe items in your cart are separate: tap "Go to checkout" to pay for them.`,
-          ["checkout"],
-        );
-      } else {
-        appendMessage("assistant", `✅ ${result.message}`);
-      }
-    } catch (err) {
-      appendMessage(
-        "assistant",
-        err instanceof Error
-          ? err.message
-          : "Sorry, your list didn't go through. Please try again.",
-        ["send"],
-      );
-    } finally {
-      setSending(false);
-    }
   };
 
   const handleAction = (action: ChatAction) => {
@@ -485,9 +453,6 @@ const AIAgent = () => {
       inputRef.current?.focus();
     } else if (action === "browse") {
       closeChat();
-    } else if (action === "send") {
-      if (pending.length) commitPending();
-      void sendOrder();
     }
   };
 
@@ -509,7 +474,7 @@ const AIAgent = () => {
                 <p className="text-lg font-semibold text-white capitalize">
                   Ojarun Orders
                 </p>
-                <p className="text-xs text-white/80">Send us your shopping list</p>
+                <p className="text-xs text-white/80">Search &amp; add to cart</p>
               </div>
             </div>
             <button onClick={closeChat} aria-label="Close chat">
@@ -540,10 +505,10 @@ const AIAgent = () => {
                   {message.actions && message.id === lastAssistantId && (
                     <div className="ml-4 mt-1 flex flex-wrap gap-2">
                       {message.actions.map((action) =>
-                        action === "login" || action === "checkout" ? (
+                        action === "checkout" ? (
                           <Link
                             key={action}
-                            href={action === "login" ? "/login" : "/checkout"}
+                            href="/checkout"
                             onClick={closeChat}
                             className="inline-flex items-center justify-center rounded-full bg-primary px-4 py-2 text-sm font-semibold text-white"
                           >
@@ -553,13 +518,8 @@ const AIAgent = () => {
                           <button
                             key={action}
                             type="button"
-                            disabled={sending}
                             onClick={() => handleAction(action)}
-                            className={
-                              action === "send"
-                                ? "inline-flex items-center justify-center rounded-full bg-primary px-4 py-2 text-sm font-semibold text-white disabled:opacity-50"
-                                : "inline-flex items-center justify-center rounded-full border border-primary bg-white px-4 py-2 text-sm font-semibold text-primary disabled:opacity-50"
-                            }
+                            className="inline-flex items-center justify-center rounded-full border border-primary bg-white px-4 py-2 text-sm font-semibold text-primary"
                           >
                             {ACTION_LABEL[action]}
                           </button>
@@ -588,17 +548,16 @@ const AIAgent = () => {
                 </div>
               ),
             )}
-
-            {sending && (
-              <div className="flex flex-col h-fit gap-0.5 items-start ml-2 self-start max-w-[75%]">
-                <div className="w-full ml-4 p-3 bg-green-300 rounded-bl-none rounded-2xl">
-                  <p className="text-white body-small">Sending your list...</p>
-                </div>
-              </div>
-            )}
           </div>
 
           <div className="p-3 py-5 bg-white shadow-[0_-2px_6px_rgba(0,0,0,0.04)] flex flex-col gap-2">
+            {noCatalogMatch && (
+              <div className="rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900">
+                Not currently available on the app. Add it to the{" "}
+                <span className="font-semibold">Notes</span> section at checkout
+                as a special request.
+              </div>
+            )}
             {suggestions.length > 0 && (
               <ul
                 aria-label="Matching products"
@@ -686,16 +645,15 @@ const AIAgent = () => {
                 value={input}
                 onChange={(e) => setInput(e.target.value)}
                 placeholder="Type what you want to buy..."
-                disabled={sending}
                 maxLength={2000}
                 className="focus-within:outline-0 flex-1 bg-transparent resize-none max-h-32"
               />
 
               <button
                 type="button"
-                aria-label="Add to list"
+                aria-label="Add to cart"
                 onClick={() => handleSend(input)}
-                disabled={sending || (!input.trim() && pending.length === 0)}
+                disabled={!input.trim() && pending.length === 0}
                 className="disabled:opacity-50"
               >
                 <Send />
@@ -726,7 +684,7 @@ const AIAgent = () => {
               >
                 <p className="text-xs font-semibold text-primary">Ojarun Orders</p>
                 <p className="mt-0.5 text-sm leading-5 text-grey-500">
-                  Send us your shopping list and we&apos;ll handle the rest 🛒
+                  Search items and add them to your cart 🛒
                 </p>
               </button>
               <span
