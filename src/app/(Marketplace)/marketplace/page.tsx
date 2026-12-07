@@ -10,8 +10,11 @@ import { Home } from "../../../../public/svg/svg";
 import FreshToday from "./components/fresh-today";
 import {
   clearProductsCache,
+  daySeed,
   fetchProducts,
   filterProductsByCategory,
+  pickFreshToday,
+  shuffleProductsStable,
 } from "@/lib/products";
 import ErrorState from "@/components/ui/ErrorState";
 
@@ -83,12 +86,17 @@ const MarketplaceContent = () => {
     };
   }, [query, reloadKey]);
 
-  const products = useMemo(
-    () => filterProductsByCategory(catalog, selectedCat),
-    [catalog, selectedCat],
-  );
+  // Browse all: mixed order (stable for the day). One category: newest first.
+  const products = useMemo(() => {
+    const filtered = filterProductsByCategory(catalog, selectedCat);
+    if (selectedCat === "all" && !query) {
+      return shuffleProductsStable(filtered, `all:${daySeed()}`);
+    }
+    return filtered;
+  }, [catalog, selectedCat, query]);
 
-  const freshToday = useMemo(() => products.slice(0, 6), [products]);
+  // Always diversify from the full catalog, not the active category tab.
+  const freshToday = useMemo(() => pickFreshToday(catalog, 6), [catalog]);
 
   return (
     <>

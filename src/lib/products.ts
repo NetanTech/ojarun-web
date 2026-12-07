@@ -52,6 +52,85 @@ export function filterProductsByCategory(
   return products.filter((p) => (p.category || "").toLowerCase() === wanted);
 }
 
+/** Simple seeded PRNG so a shuffle stays the same for a given seed. */
+function mulberry32(seed: number) {
+  let t = seed >>> 0;
+  return () => {
+    t += 0x6d2b79f5;
+    let r = Math.imul(t ^ (t >>> 15), 1 | t);
+    r ^= r + Math.imul(r ^ (r >>> 7), 61 | r);
+    return ((r ^ (r >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+function hashSeed(text: string): number {
+  let h = 2166136261;
+  for (let i = 0; i < text.length; i++) {
+    h ^= text.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  return h >>> 0;
+}
+
+/** YYYY-MM-DD in local time. Used so Browse all stays mixed but stable for the day. */
+export function daySeed(date = new Date()): string {
+  const y = date.getFullYear();
+  const m = String(date.getMonth() + 1).padStart(2, "0");
+  const d = String(date.getDate()).padStart(2, "0");
+  return `${y}-${m}-${d}`;
+}
+
+/**
+ * Stable shuffle for "All items": mixed categories, but the same order for a
+ * given seed (e.g. today's date) so a refresh doesn't reshuffle every time.
+ */
+export function shuffleProductsStable(
+  products: ProductCardProps[],
+  seed: string,
+): ProductCardProps[] {
+  const out = products.slice();
+  const rand = mulberry32(hashSeed(seed));
+  for (let i = out.length - 1; i > 0; i--) {
+    const j = Math.floor(rand() * (i + 1));
+    [out[i], out[j]] = [out[j], out[i]];
+  }
+  return out;
+}
+
+/**
+ * Fresh Today: one recent item from each category first, then fill remaining
+ * slots so the strip is a mix instead of one upload batch.
+ * Input is assumed newest-first (API order).
+ */
+export function pickFreshToday(
+  products: ProductCardProps[],
+  limit = 6,
+): ProductCardProps[] {
+  if (products.length <= limit) return products.slice();
+
+  const picked: ProductCardProps[] = [];
+  const seenIds = new Set<string>();
+  const seenCats = new Set<string>();
+
+  for (const p of products) {
+    if (picked.length >= limit) break;
+    const cat = (p.category || "Uncategorized").trim().toLowerCase() || "uncategorized";
+    if (seenCats.has(cat)) continue;
+    seenCats.add(cat);
+    seenIds.add(p.id);
+    picked.push(p);
+  }
+
+  for (const p of products) {
+    if (picked.length >= limit) break;
+    if (seenIds.has(p.id)) continue;
+    seenIds.add(p.id);
+    picked.push(p);
+  }
+
+  return picked;
+}
+
 export async function fetchProducts(params?: {
   search?: string;
   category?: string;
