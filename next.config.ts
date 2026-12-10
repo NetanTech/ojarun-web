@@ -9,7 +9,8 @@ const nextConfig: NextConfig = {
     optimizePackageImports: ["lucide-react", "framer-motion"],
   },
   images: {
-    formats: ["image/avif", "image/webp"],
+    loader: "custom",
+    loaderFile: "./src/lib/cloudinaryLoader.ts",
     remotePatterns: [
       {
         protocol: "https",

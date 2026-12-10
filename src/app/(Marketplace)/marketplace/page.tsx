@@ -128,8 +128,12 @@ const MarketplaceContent = () => {
         />
       ) : (
         <>
-          {!query && <FreshToday products={freshToday} loading={loading} />}
-          {!query && SHOW_COOKING_RECOMMENDATIONS && <CookingRecommendations />}
+          {!query && selectedCat === "all" && (
+            <FreshToday products={freshToday} loading={loading} />
+          )}
+          {!query &&
+            selectedCat === "all" &&
+            SHOW_COOKING_RECOMMENDATIONS && <CookingRecommendations />}
           <AllProducts
             key={`${selectedCat}:${query}`}
             products={products}
