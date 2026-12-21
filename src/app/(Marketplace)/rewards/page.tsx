@@ -111,7 +111,7 @@ const RewardsPage = () => {
                 <h6>How it works:</h6>
                 <p className="text-grey-400 body-medium">
                   • You earn 3% of the goods value when a friend you referred completes an order.
-                  <br />• Credit is added 24 hours after delivery, if the order is not refunded.
+                  <br />• Credit is added 24 hours after the order is placed, if the order is not cancelled.
                   <br />• Wallet credit pays for items only. Delivery and the shopper fee are paid separately.
                   <br />• Credit cannot be withdrawn or transferred.
                 </p>

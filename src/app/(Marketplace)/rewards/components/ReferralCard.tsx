@@ -47,7 +47,7 @@ const ReferralCard = ({ summary }: { summary: RewardsSummary }) => {
           • Share your invite link or code
           <br />
           • Your friend must be new to OjaRun
-          <br />• You earn 3% of their goods total, credited 24 hours after delivery
+          <br />• You earn 3% of their goods total, credited 24 hours after they place the order
         </p>
       </div>
 

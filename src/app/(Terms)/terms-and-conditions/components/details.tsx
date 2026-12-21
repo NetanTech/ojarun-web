@@ -271,7 +271,7 @@ const sections: Section[] = [
         items: [
           "Invite friends with your unique referral link or code.",
           "You earn 3% store credit on the goods value of every completed order placed by a new customer you refer.",
-          "The credit is added to your wallet 24 hours after that order is delivered, if it is not refunded.",
+          "The credit is added to your wallet 24 hours after that order is placed, if it is not cancelled.",
           "Wallet credit can be used to buy items on OjaRun. It cannot be withdrawn or transferred.",
           "New customers get ₦500 off delivery on each of their first three completed orders.",
           "Fake referrals or self-referrals will result in account suspension.",
