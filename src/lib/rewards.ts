@@ -2,7 +2,11 @@ import { getToken } from "@/lib/customerAuth";
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:4000";
 
-async function authedRequest<T>(path: string, method: "GET" | "POST" = "GET"): Promise<T> {
+async function authedRequest<T>(
+  path: string,
+  method: "GET" | "POST" = "GET",
+  body?: unknown,
+): Promise<T> {
   const token = getToken();
   if (!token) {
     throw new Error("You need to be logged in to see this.");
@@ -10,7 +14,11 @@ async function authedRequest<T>(path: string, method: "GET" | "POST" = "GET"): P
 
   const res = await fetch(`${API_URL}${path}`, {
     method,
-    headers: { Authorization: `Bearer ${token}` },
+    headers: {
+      Authorization: `Bearer ${token}`,
+      ...(body !== undefined ? { "Content-Type": "application/json" } : {}),
+    },
+    body: body !== undefined ? JSON.stringify(body) : undefined,
   });
 
   const data = await res.json().catch(() => ({}));
@@ -25,16 +33,12 @@ async function authedRequest<T>(path: string, method: "GET" | "POST" = "GET"): P
   return data as T;
 }
 
-export type RewardTier = "Bronze" | "Silver" | "Gold";
-
 export type RewardsSummary = {
-  points: number;
-  tier: RewardTier;
-  tierIndex: 1 | 2 | 3;
-  tierMin: number;
-  tierMax: number | null;
+  walletBalance: number;
+  pendingReferral: number;
   totalEarned: number;
   totalRedeemed: number;
+  frozenPoints: number;
   referralCode: string;
   referralCount: number;
 };
@@ -45,7 +49,7 @@ export type RewardTransaction = {
   description: string;
   type: "earned" | "redeemed";
   status: "successful" | "failed";
-  points: number;
+  amount: number;
 };
 
 export type RewardTransactionsPage = {
@@ -56,8 +60,15 @@ export type RewardTransactionsPage = {
   totalPages: number;
 };
 
+export type CheckoutWalletPreview = {
+  walletBalance: number;
+  canRedeem: boolean;
+  applicable: number;
+  cheapestLine: number;
+};
+
 export function fetchRewardsSummary(): Promise<RewardsSummary> {
-  return authedRequest<RewardsSummary>("/customer-rewards");
+  return authedRequest<RewardsSummary>("/customer-wallet");
 }
 
 export function fetchRewardTransactions(
@@ -65,6 +76,25 @@ export function fetchRewardTransactions(
   pageSize = 5,
 ): Promise<RewardTransactionsPage> {
   return authedRequest<RewardTransactionsPage>(
-    `/customer-rewards/transactions?page=${page}&pageSize=${pageSize}`,
+    `/customer-wallet/entries?page=${page}&pageSize=${pageSize}`,
   );
+}
+
+export function fetchCheckoutWalletPreview(
+  goodsTotal: number,
+  cheapestLine: number,
+): Promise<CheckoutWalletPreview> {
+  const qs = new URLSearchParams({
+    goodsTotal: String(goodsTotal),
+    cheapestLine: String(cheapestLine),
+  });
+  return authedRequest<CheckoutWalletPreview>(
+    `/customer-wallet/checkout-preview?${qs.toString()}`,
+  );
+}
+
+export function requestOrderRefund(orderId: string, reason: string) {
+  return authedRequest(`/customer-wallet/orders/${orderId}/refund`, "POST", {
+    reason,
+  });
 }

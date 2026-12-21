@@ -153,6 +153,9 @@ interface OrderProperties {
   agentFee: number;
   deliveryFee: number;
   discount?: number;
+  walletAmount?: number;
+  deliveryDiscountAmount?: number;
+  deliveredAt?: string | null;
   total: number;
   cancelReason?: string;
 

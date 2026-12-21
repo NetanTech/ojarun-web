@@ -2,7 +2,12 @@
 
 import React from "react";
 import { PartyPopper } from "lucide-react";
-import type { RewardsSummary } from "@/lib/rewards";
+type LegacyTierSummary = {
+  tier: "Bronze" | "Silver" | "Gold";
+  tierIndex: 1 | 2 | 3;
+  tierMin: number;
+  points: number;
+};
 
 const TIERS: Array<{ name: string; range: string; medal: string }> = [
   { name: "Bronze", range: "0 - 999 pts", medal: "/svg/tier-medal-bronze.svg" },
@@ -10,19 +15,19 @@ const TIERS: Array<{ name: string; range: string; medal: string }> = [
   { name: "Gold", range: "5,000+ pts", medal: "/svg/tier-medal-gold.svg" },
 ];
 
-const TIER_COPY: Record<RewardsSummary["tier"], string> = {
+const TIER_COPY: Record<LegacyTierSummary["tier"], string> = {
   Bronze: "You're getting started! Keep earning points to unlock Silver benefits.",
   Silver: "Great progress! Keep earning points to unlock exclusive Gold benefits.",
   Gold: "You've reached the highest tier. Enjoy all your exclusive Gold benefits.",
 };
 
-const TIER_BANNER_COPY: Record<RewardsSummary["tier"], string> = {
+const TIER_BANNER_COPY: Record<LegacyTierSummary["tier"], string> = {
   Bronze: "Keep ordering to reach Silver and unlock more benefits",
   Silver: "You're on your way to Gold! Keep earning points to unlock more rewards.",
   Gold: "Congratulations! You've reached the highest tier.",
 };
 
-const TierCard = ({ summary }: { summary: RewardsSummary }) => {
+const TierCard = ({ summary }: { summary: LegacyTierSummary }) => {
   const segmentIndex = summary.tierIndex - 1;
   const nextTierMin = summary.tierIndex === 3 ? null : summary.tierIndex === 1 ? 1000 : 5000;
   const progressWithinTier =
