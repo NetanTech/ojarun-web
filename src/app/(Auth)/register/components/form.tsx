@@ -16,7 +16,8 @@ export default function SignupForm() {
   }, []);
   const router = useRouter();
   const searchParams = useSearchParams();
-  const referralCode = searchParams.get("ref") || undefined;
+  const referralFromLink = searchParams.get("ref") || "";
+  const [referralCode, setReferralCode] = useState(referralFromLink);
   const [showPassword, setShowPassword] = useState(false);
   const [firstName, setFirstName] = useState("");
   const [lastName, setLastName] = useState("");
@@ -43,7 +44,7 @@ export default function SignupForm() {
         email,
         password,
         deliveryArea,
-        referralCode,
+        referralCode: referralCode.trim() || undefined,
         acceptTerms: true,
       });
       setPendingEmail(normalizedEmail);
@@ -214,6 +215,24 @@ export default function SignupForm() {
       {error && (
         <p className="mt-4 text-center text-sm text-red-600">{error}</p>
       )}
+
+      <div className="mt-4">
+        <label
+          htmlFor="referralCode"
+          className="block text-sm font-semibold text-neutral-900"
+        >
+          Referral code (optional)
+        </label>
+        <input
+          id="referralCode"
+          name="referralCode"
+          type="text"
+          value={referralCode}
+          onChange={(e) => setReferralCode(e.target.value.toUpperCase())}
+          placeholder="Enter a friend's code"
+          className="mt-2 w-full rounded-lg border border-neutral-200 px-4 py-3 text-sm text-neutral-900 placeholder:text-neutral-400 outline-none focus:border-primary focus:ring-1 focus:ring-primary"
+        />
+      </div>
 
       {/* Terms */}
       <label className="mt-6 flex items-start gap-3 text-sm text-neutral-600 cursor-pointer">

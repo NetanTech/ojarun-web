@@ -2,7 +2,7 @@
 
 import React, { useEffect, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
-import { Diamond } from "lucide-react";
+import { formatCurrency } from "../../../../lib/utils";
 import BreadCrumb from "../Acomponents/bread-crumb";
 import { Home } from "../../../../public/svg/svg";
 import { useCustomerSession } from "@/lib/customerAuth";
@@ -12,7 +12,6 @@ import {
   RewardsSummary,
   RewardTransaction,
 } from "@/lib/rewards";
-import TierCard from "./components/TierCard";
 import SummaryCard from "./components/SummaryCard";
 import ReferralCard from "./components/ReferralCard";
 import ActivityTable from "./components/ActivityTable";
@@ -78,9 +77,9 @@ const RewardsPage = () => {
       />
 
       <div className="flex flex-col gap-3">
-        <h5>Rewards</h5>
+        <h5>Wallet</h5>
         <p className="text-grey-300 body-medium">
-          Earn points to shop with for loyalty and referral
+          Store credit from referrals. Use it to buy items on OjaRun.
         </p>
       </div>
 
@@ -97,27 +96,24 @@ const RewardsPage = () => {
               aria-hidden="true"
               className="pointer-events-none absolute bottom-0 right-0 w-[180px] md:w-[304px]"
             />
-            <div className="flex items-center gap-1">
-              <p className="text-grey-50 h6">Total OjaPoints</p>
-              <Diamond size={16} className="text-white" />
-            </div>
+            <p className="text-grey-50 h6">Wallet balance</p>
             <p className="text-white font-mono text-[40px] md:text-[48px] leading-[56px] font-medium tracking-[-0.01em]">
-              {summary.points.toLocaleString()}
+              {formatCurrency(summary.walletBalance)}
             </p>
             <span className="bg-white/30 border-[0.5px] border-white text-white rounded-lg px-2 py-1 w-fit body-medium font-medium">
-              Tier {summary.tierIndex}
+              {summary.referralCount} referral{summary.referralCount === 1 ? "" : "s"}
             </span>
           </div>
 
           <div className="grid grid-cols-1 lg:grid-cols-[1fr_360px] gap-6 w-full items-start">
             <div className="flex flex-col gap-6 w-full">
-              <TierCard summary={summary} />
-
               <div className="border border-[#E7E7E7] rounded-[20px] p-6 flex flex-col gap-2 bg-white w-full">
                 <h6>How it works:</h6>
                 <p className="text-grey-400 body-medium">
-                  • Earn 10 points for every ₦1,000 spent.
-                  <br />• Use points on delivery fees or order totals.
+                  • You earn 3% of the goods value when a friend you referred completes an order.
+                  <br />• Credit is added 24 hours after delivery, if the order is not refunded.
+                  <br />• Wallet credit pays for items only. Delivery and the shopper fee are paid separately.
+                  <br />• Credit cannot be withdrawn or transferred.
                 </p>
               </div>
 

@@ -1,13 +1,14 @@
 "use client";
 
 import React from "react";
+import { formatCurrency } from "../../../../../lib/utils";
 import type { RewardsSummary } from "@/lib/rewards";
 
 const SummaryCard = ({ summary }: { summary: RewardsSummary }) => {
   const rows = [
-    { icon: "/svg/summary-wallet.svg", label: "Available Points", value: summary.points },
-    { icon: "/svg/summary-coin.svg", label: "Points Earned", value: summary.totalEarned },
-    { icon: "/svg/summary-gift.svg", label: "Points Redeemed", value: summary.totalRedeemed },
+    { icon: "/svg/summary-wallet.svg", label: "Available credit", value: summary.walletBalance },
+    { icon: "/svg/summary-coin.svg", label: "Pending referral", value: summary.pendingReferral },
+    { icon: "/svg/summary-gift.svg", label: "Credit used", value: summary.totalRedeemed },
   ];
 
   return (
@@ -24,11 +25,16 @@ const SummaryCard = ({ summary }: { summary: RewardsSummary }) => {
             </div>
             <div className="flex flex-col gap-1">
               <p className="text-grey-300 body-small">{row.label}</p>
-              <p className="font-medium body-medium">{row.value.toLocaleString()}</p>
+              <p className="font-medium body-medium">{formatCurrency(row.value)}</p>
             </div>
           </div>
         ))}
       </div>
+      {summary.frozenPoints > 0 && (
+        <p className="text-grey-400 body-small">
+          You still have {summary.frozenPoints.toLocaleString()} old OjaPoints. They stay on your account and cannot be spent.
+        </p>
+      )}
     </div>
   );
 };

@@ -1,7 +1,7 @@
 "use client";
 
 import Image from "next/image";
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { formatCurrency } from "../../../../../lib/utils";
 import Button from "@/components/ui/Button";
 import { SuccessIcon } from "../../../../../public/svg/AnimatedSvgs/fun-svg";
@@ -9,6 +9,10 @@ import Modal from "@/components/ui/Modal";
 import { useCart } from "@/lib/cart";
 import { useCustomerSession } from "@/lib/customerAuth";
 import { createOrder, PromoValidation } from "@/lib/orders";
+import {
+  CheckoutWalletPreview,
+  fetchCheckoutWalletPreview,
+} from "@/lib/rewards";
 import {
   DeliveryQuote,
   DeliverySelection,
@@ -50,6 +54,8 @@ const OrderSummary = ({
   const [placeOrder, setPlaceOrder] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [useWallet, setUseWallet] = useState(false);
+  const [walletPreview, setWalletPreview] = useState<CheckoutWalletPreview | null>(null);
 
   const hasItems = cart.lines.length > 0;
   const discount = hasItems ? promo?.discountAmount || 0 : 0;
@@ -63,7 +69,16 @@ const OrderSummary = ({
   // deliveryFee above is already discounted by the API; this only explains it.
   const launchDiscount =
     hasItems && quote?.serviceable ? (quote.launchDiscount ?? null) : null;
-  const total = Math.max(cart.subtotal + serviceFee + deliveryFee - discount, 0);
+  const goodsTotal = Math.max(cart.subtotal - discount, 0);
+  const cheapestLine = cart.lines.reduce((min, line) => {
+    const lineTotal = line.price * line.quantity;
+    return lineTotal > 0 && lineTotal < min ? lineTotal : min;
+  }, Number.POSITIVE_INFINITY);
+  const walletApplied =
+    useWallet && walletPreview?.canRedeem ? walletPreview.applicable : 0;
+  const total = Math.max(cart.subtotal + serviceFee + deliveryFee - discount - walletApplied, 0);
+  const newCustomerDiscount =
+    hasItems && quote?.serviceable ? (quote.newCustomerDiscount ?? null) : null;
   const loggedOut = ready && !customer;
   // Each line must come to at least ₦500 (the backend rejects smaller ones).
   const smallLines = cart.lines.filter(
@@ -104,6 +119,7 @@ const OrderSummary = ({
           .filter(Boolean)
           .join("\n"),
         promoCode: promo?.code,
+        useWallet,
       });
 
       if (result.paymentError) {
@@ -209,6 +225,11 @@ const OrderSummary = ({
               Delivery
               {quote?.distanceKm != null ? ` (~${quote.distanceKm} km)` : ""}
             </p>
+            {newCustomerDiscount && (
+              <p className="body-xsmall text-green-600">
+                ₦500 new-customer delivery discount
+              </p>
+            )}
             {launchDiscount && (
               <p className="body-xsmall text-green-600">
                 {launchDiscount.percent}% launch discount (order{" "}
@@ -217,14 +238,31 @@ const OrderSummary = ({
             )}
           </div>
           <p className="flex items-center gap-2">
-            {!quoteLoading && launchDiscount && (
+            {!quoteLoading && (newCustomerDiscount || launchDiscount) && (
               <span className="line-through text-grey-200">
-                {formatCurrency(launchDiscount.originalFee)}
+                {formatCurrency(
+                  newCustomerDiscount?.originalFee ?? launchDiscount?.originalFee ?? 0,
+                )}
               </span>
             )}
             {quoteLoading ? "…" : formatCurrency(deliveryFee)}
           </p>
         </div>
+        {customer && (
+          <WalletToggle
+            goodsTotal={goodsTotal}
+            cheapestLine={Number.isFinite(cheapestLine) ? cheapestLine : 0}
+            useWallet={useWallet}
+            onChange={setUseWallet}
+            onPreview={setWalletPreview}
+          />
+        )}
+        {walletApplied > 0 && (
+          <div className="flex items-center justify-between text-green-600">
+            <p>Wallet credit</p>
+            <p>-{formatCurrency(walletApplied)}</p>
+          </div>
+        )}
         {discount > 0 && (
           <div className="flex items-center justify-between text-green-600">
             <p>Discount ({promo?.code})</p>
@@ -298,5 +336,58 @@ const OrderSummary = ({
     </>
   );
 };
+
+function WalletToggle({
+  goodsTotal,
+  cheapestLine,
+  useWallet,
+  onChange,
+  onPreview,
+}: {
+  goodsTotal: number;
+  cheapestLine: number;
+  useWallet: boolean;
+  onChange: (value: boolean) => void;
+  onPreview: (preview: CheckoutWalletPreview | null) => void;
+}) {
+  const [preview, setPreview] = useState<CheckoutWalletPreview | null>(null);
+
+  useEffect(() => {
+    if (goodsTotal <= 0 || cheapestLine <= 0) {
+      setPreview(null);
+      onPreview(null);
+      return;
+    }
+    fetchCheckoutWalletPreview(goodsTotal, cheapestLine)
+      .then((next) => {
+        setPreview(next);
+        onPreview(next);
+        if (!next.canRedeem) onChange(false);
+      })
+      .catch(() => {
+        setPreview(null);
+        onPreview(null);
+      });
+  }, [goodsTotal, cheapestLine, onChange, onPreview]);
+
+  if (!preview || preview.walletBalance <= 0) return null;
+
+  return (
+    <label className="flex items-start gap-2 text-sm text-grey-400">
+      <input
+        type="checkbox"
+        className="mt-0.5"
+        checked={useWallet}
+        disabled={!preview.canRedeem}
+        onChange={(e) => onChange(e.target.checked)}
+      />
+      <span>
+        Use wallet credit ({formatCurrency(preview.walletBalance)} available).
+        {!preview.canRedeem &&
+          " Your balance needs to cover at least one item in this cart."}
+      </span>
+    </label>
+  );
+}
 
 export default OrderSummary;

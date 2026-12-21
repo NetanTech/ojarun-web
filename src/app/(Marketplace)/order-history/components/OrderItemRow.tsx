@@ -19,6 +19,7 @@ import { Check } from "lucide-react";
 import Button from "@/components/ui/Button";
 import { useRouter } from "next/navigation";
 import { cancelOrder, confirmOrder } from "@/lib/orders";
+import { requestOrderRefund } from "@/lib/rewards";
 import { fetchReviewForOrder, Review } from "@/lib/reviews";
 import ReviewModal from "./ReviewModal";
 import { useReorder } from "@/lib/reorder";
@@ -76,6 +77,8 @@ const OrderItemRow = ({ onUpdated, ...props }: OrderItemRowProps) => {
   const [actionError, setActionError] = useState<string | null>(null);
   const [review, setReview] = useState<Review | null>(null);
   const [showReviewModal, setShowReviewModal] = useState(false);
+  const [refundReason, setRefundReason] = useState("");
+  const [refundMessage, setRefundMessage] = useState<string | null>(null);
   const { reorder, reordering } = useReorder();
   const handleReorder = (e: React.MouseEvent) => {
     e.stopPropagation(); // don't also open the order drawer
@@ -345,8 +348,31 @@ const OrderItemRow = ({ onUpdated, ...props }: OrderItemRowProps) => {
           </div>
           <div className="flex items-center justify-between w-full">
             <p className="text-grey-300">Delivery fee</p>
-            <p>{formatCurrency(props.deliveryFee, "NGN")}</p>
+            <p>
+              {formatCurrency(
+                props.deliveryFee + (props.deliveryDiscountAmount ?? 0),
+                "NGN",
+              )}
+            </p>
           </div>
+          {(props.deliveryDiscountAmount ?? 0) > 0 && (
+            <div className="flex items-center justify-between w-full text-green-600">
+              <p>New-customer delivery discount</p>
+              <p>-{formatCurrency(props.deliveryDiscountAmount ?? 0, "NGN")}</p>
+            </div>
+          )}
+          {(props.discount ?? 0) > 0 && (
+            <div className="flex items-center justify-between w-full text-green-600">
+              <p>Promo discount</p>
+              <p>-{formatCurrency(props.discount ?? 0, "NGN")}</p>
+            </div>
+          )}
+          {(props.walletAmount ?? 0) > 0 && (
+            <div className="flex items-center justify-between w-full text-green-600">
+              <p>Wallet credit</p>
+              <p>-{formatCurrency(props.walletAmount ?? 0, "NGN")}</p>
+            </div>
+          )}
           <div className="flex items-center justify-between w-full">
             <p className="font-medium">Total</p>
             <p className="font-medium">{formatCurrency(props.total, "NGN")}</p>
@@ -422,6 +448,46 @@ const OrderItemRow = ({ onUpdated, ...props }: OrderItemRowProps) => {
             );
           })}
         </div>
+
+        {props.status === "successful" && (
+          <div className="flex flex-col gap-3 border-b border-b-[#E7E7E7] py-4">
+            <p className="text-grey-300 font-medium uppercase">refund request</p>
+            <p className="text-grey-400 body-small">
+              Report a problem within 24 hours of delivery and include a clear reason.
+            </p>
+            <textarea
+              value={refundReason}
+              onChange={(e) => setRefundReason(e.target.value)}
+              rows={3}
+              placeholder="What went wrong?"
+              className="w-full rounded-lg border border-[#E7E7E7] px-3 py-2 text-sm"
+            />
+            <Button
+              as="button"
+              size="sm"
+              variant="secondary"
+              className="w-full"
+              isDisabled={refundReason.trim().length < 8 || actionLoading}
+              onClick={async () => {
+                setActionError(null);
+                setRefundMessage(null);
+                setActionLoading(true);
+                try {
+                  await requestOrderRefund(props.orderId, refundReason);
+                  setRefundMessage("Refund request sent. We will review it.");
+                  setRefundReason("");
+                } catch (err) {
+                  setActionError(err instanceof Error ? err.message : "Could not send the refund request.");
+                } finally {
+                  setActionLoading(false);
+                }
+              }}
+            >
+              Request a refund
+            </Button>
+            {refundMessage && <p className="text-green-600 body-small">{refundMessage}</p>}
+          </div>
+        )}
 
         {props.status === "successful" && (
           <div className="flex flex-col gap-3 border-b border-b-[#E7E7E7] py-4">

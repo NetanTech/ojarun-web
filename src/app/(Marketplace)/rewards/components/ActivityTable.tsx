@@ -52,7 +52,7 @@ const ActivityTable = ({ items, loading, page, totalPages, onPageChange }: Activ
           <p className="text-grey-300 body-medium">Loading your activity...</p>
         ) : items.length === 0 ? (
           <p className="text-grey-300 body-medium">
-            No rewards activity yet — place an order to start earning points.
+            No wallet activity yet. Referral credit appears here after a referred order is delivered.
           </p>
         ) : (
           items.map((item) => (
@@ -81,15 +81,18 @@ const ActivityTable = ({ items, loading, page, totalPages, onPageChange }: Activ
                 </p>
               </div>
               <div className="flex flex-col md:w-20 shrink-0 md:text-right">
-                <p className="text-grey-300 body-small">Points</p>
+                <p className="text-grey-300 body-small">Amount</p>
                 <p
                   className={clsx(
                     "body-medium font-medium",
-                    item.points < 0 ? "text-red-500" : "text-grey-700",
+                    item.amount < 0 ? "text-red-500" : "text-grey-700",
                   )}
                 >
-                  {item.points > 0 ? "+" : ""}
-                  {item.points.toLocaleString()}
+                  {item.amount > 0 ? "+" : ""}
+                  {item.amount.toLocaleString("en-NG", {
+                    style: "currency",
+                    currency: "NGN",
+                  })}
                 </p>
               </div>
             </div>

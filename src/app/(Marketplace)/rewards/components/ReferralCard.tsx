@@ -30,13 +30,13 @@ const ReferralCard = ({ summary }: { summary: RewardsSummary }) => {
           className="pointer-events-none absolute bottom-0 right-0 w-[84px] sm:w-[108px]"
         />
         <span className="bg-green-400 rounded-2xl px-2 py-1 body-small text-white w-fit">
-          Earn 10+ points
+          Earn 3%
         </span>
         {/* Right padding keeps the text clear of the coin image. */}
         <div className="flex flex-col gap-0.5 pr-20 sm:pr-28">
           <h5 className="text-white">Refer & Earn</h5>
           <p className="text-grey-50 body-small">
-            For each friend that you invite, you both earn points.
+            Earn 3% store credit on every order a friend you refer completes.
           </p>
         </div>
       </div>
@@ -44,10 +44,10 @@ const ReferralCard = ({ summary }: { summary: RewardsSummary }) => {
       <div className="flex flex-col gap-2">
         <p className="text-black font-medium body-medium">How it works:</p>
         <p className="text-grey-400 body-medium">
-          • Share your invite link
+          • Share your invite link or code
           <br />
-          • Your friend gets 10 points when they sign up
-          <br />• You receive 10 points for each referral
+          • Your friend must be new to OjaRun
+          <br />• You earn 3% of their goods total, credited 24 hours after delivery
         </p>
       </div>
 

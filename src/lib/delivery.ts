@@ -21,6 +21,11 @@ export type DeliveryQuote = {
   /** Sent by newer API versions; older ones only send a flat serviceFee. */
   serviceFeeRule?: ServiceFeeRule;
   /** Launch offer applied to deliveryFee (already discounted), or null. */
+  newCustomerDiscount?: {
+    amount: number;
+    originalFee: number;
+    remaining: number;
+  } | null;
   launchDiscount?: {
     percent: number;
     originalFee: number;
