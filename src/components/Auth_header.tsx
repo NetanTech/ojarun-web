@@ -23,7 +23,7 @@ export default function Auth_header() {
             aria-label="Ojarun home"
             className="transition-opacity duration-200 hover:opacity-80"
           >
-            <GreenLogo className="h-12 w-auto sm:h-16" />
+            <GreenLogo />
           </Link>
         </motion.div>
       </div>
